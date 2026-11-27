@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff3e0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="合成大扎啤">
+<meta name="description" content="合成大扎啤：纯前端合成小游戏。拖动瞄准、松手投放，相同的撞在一起越合越大。11 级角色贴图，零依赖、无广告。">
+<title>合成大扎啤</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍻</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main class="app">
+
+  <!-- ===== 游戏区 ===== -->
+  <section class="stage" id="stage">
+    <canvas id="game" tabindex="0" aria-label="合成大扎啤游戏区域，方向键瞄准，空格投放，P 暂停"></canvas>
+
+    <!-- 复活币数量：浮在棋盘左上角。pointer-events 关掉，永远不会挡住投放 -->
+    <div class="coin-chip" id="coinChip" hidden aria-live="polite">🪙 <span id="coinCount">×0</span></div>
+
+    <div class="overlay" id="overlay">
+      <div class="dialog" role="dialog" tabindex="-1" aria-label="游戏状态">
+
+        <div id="pausePanel" hidden>
+          <div class="dialog-emoji" aria-hidden="true">⏸</div>
+          <h2>已暂停</h2>
+          <p class="dialog-hint">角色和计时都已停住，准备好再继续</p>
+          <div class="dialog-actions">
+            <button class="btn btn-primary" id="resumeBtn" type="button">继续游戏</button>
+          </div>
+          <p class="dialog-hint">也可以按 P 键继续</p>
+        </div>
+
+        <!-- 越线第一屏：有复活币时才出现 -->
+        <div class="ask" id="revivePrompt" hidden>
+          <div class="dialog-emoji" aria-hidden="true">😵</div>
+          <h2>还能再救一下</h2>
+          <p class="dialog-score">本局得分 <strong id="reviveScore">0</strong></p>
+          <p class="dialog-hint">用一枚复活币，清掉警戒线以上的角色，接着玩</p>
+          <div class="dialog-actions">
+            <button class="btn" id="giveUpBtn" type="button">不了，结束吧</button>
+            <button class="btn btn-primary" id="reviveBtn" type="button">🪙 复活</button>
+          </div>
+          <p class="dialog-hint" id="reviveLeft">还剩 0 枚</p>
+        </div>
+
+        <!-- 第二屏：结算 -->
+        <div id="overPanel" hidden>
+          <div class="dialog-emoji" aria-hidden="true">🍻</div>
+          <h2 id="overTitle">游戏结束</h2>
+          <p class="dialog-score">本局得分 <strong id="finalScore">0</strong></p>
+          <p class="dialog-best">最高分 <span id="finalBest">0</span></p>
+          <p class="dialog-result" id="resultLine"></p>
+          <div class="dialog-actions">
+            <button class="btn" id="boardBtn2" type="button">🏆 排行榜</button>
+            <button class="btn btn-primary" id="restartBtn" type="button">再来一局</button>
+          </div>
+          <p class="dialog-hint">按 R 键也可重新开始</p>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 侧边面板 ===== -->
+  <aside class="panel">
+    <header class="panel-head">
+      <h1>合成大扎啤</h1>
+      <p class="subtitle">相同的撞在一起，越合越大</p>
+    </header>
+
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-label">分数</span>
+        <strong class="stat-value" id="score">0</strong>
+      </div>
+      <div class="stat">
+        <span class="stat-label">最高分</span>
+        <strong class="stat-value stat-best" id="best">0</strong>
+      </div>
+    </div>
+
+    <div class="next-box">
+      <span class="box-label">下一个</span>
+      <canvas id="next" aria-label="下一个角色"></canvas>
+    </div>
+
+    <div class="chain-box">
+      <span class="box-label">合成表</span>
+      <canvas id="chain" aria-label="合成顺序"></canvas>
+      <p class="chain-note">✨ 两个终极角色撞在一起会一起炸掉：<strong>+500 分</strong>，送 <strong>一枚复活币</strong></p>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-wide" id="boardBtn" type="button">
+        <span class="ico" aria-hidden="true">🏆</span><span class="lbl">排行榜</span>
+      </button>
+      <button class="btn" id="pauseBtn" type="button" aria-pressed="false" title="暂停 / 继续（P）">
+        <span class="ico" aria-hidden="true">⏸</span><span class="lbl">暂停</span>
+      </button>
+      <button class="btn" id="soundBtn" type="button" aria-pressed="true">
+        <span class="ico" aria-hidden="true">🔊</span><span class="lbl">音效开</span>
+      </button>
+      <button class="btn btn-primary" id="resetBtn" type="button" title="重新开始">
+        <span class="ico" aria-hidden="true">↻</span><span class="lbl">重开</span>
+      </button>
+    </div>
+
+    <p class="tips">
+      鼠标：移动瞄准、点击投放；触屏：拖动瞄准、<strong>松手投放</strong>。<br>
+      ← → 微调，空格投放，P 暂停，R 重开。<br>
+      打开排行榜或切到后台时自动暂停。<br>
+      有角色<strong>卡在虚线上方停满 1.5 秒</strong>才会输。<br>
+      每攒 <strong>2000 分</strong>得一枚复活币。
+    </p>
+  </aside>
+
+</main>
+
+<!-- ===== 排行榜弹窗 ===== -->
+<div class="modal" id="boardModal" inert aria-hidden="true" aria-modal="true" role="dialog" aria-label="排行榜">
+  <div class="modal-card">
+    <header class="modal-head">
+      <h2>🏆 高手榜</h2>
+      <button class="icon-btn" id="boardClose" type="button" aria-label="关闭">✕</button>
+    </header>
+    <div class="nick-row">
+      <label class="nick-label" for="nickInput">我的昵称</label>
+      <input class="nick-input" id="nickInput" type="text" maxlength="12" placeholder="默认用户" autocomplete="nickname" enterkeyhint="done">
+    </div>
+    <div class="board-list" id="boardList"></div>
+    <p class="storage-status" id="storageStatus" role="status" hidden></p>
+    <footer class="modal-foot">
+      <span class="board-note">只存在这台设备的浏览器里</span>
+      <span class="foot-actions">
+        <button class="link-btn" id="boardClear" type="button">清空</button>
+        <button class="btn btn-small" id="boardRefresh" type="button">刷新</button>
+      </span>
+    </footer>
+  </div>
+</div>
+
+<!-- 顺序不能乱：核心层不依赖 DOM，界面层依赖核心层 -->
+<script src="js/core/fruits.js"></script>
+<script src="js/core/physics.js"></script>
+<script src="js/core/engine.js"></script>
+<script src="js/ui/sprites.js"></script>
+<script src="js/ui/audio.js"></script>
+<script src="js/ui/leaderboard.js"></script>
+<script src="js/ui/main.js"></script>
+</body>
+</html>

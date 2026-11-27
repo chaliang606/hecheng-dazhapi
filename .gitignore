@@ -1,0 +1,16 @@
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+.netlify/
+.vercel/
+.wrangler/
+work/
+outputs/
+dist/
+source-art/
+__pycache__/
+*.py[cod]
